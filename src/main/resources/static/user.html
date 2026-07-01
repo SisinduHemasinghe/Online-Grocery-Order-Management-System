@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FreshMart — User Management</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ── TEAM MEMBER: User Management ──
+           Responsible for: Login page, Register page, Logout, Nav auth state
+           API Endpoints used:
+             POST /api/auth/login
+             POST /api/users/register
+             DELETE /api/users/:id  (admin delete)
+        */
+        :root {
+            --green-deep:#1a4a2e;--green-mid:#2d7a4f;--green-light:#4caf78;
+            --green-pale:#e8f5ee;--green-accent:#76c893;--cream:#fafaf5;
+            --white:#ffffff;--text-dark:#1a1a1a;--text-mid:#4a5568;
+            --text-light:#718096;--border:#d4e8db;
+            --shadow:0 4px 24px rgba(26,74,46,.10);--shadow-lg:0 12px 48px rgba(26,74,46,.16);
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text-dark)}
+        /* NAV */
+        nav{position:fixed;top:0;left:0;right:0;z-index:1000;background:rgba(250,250,245,.96);
+            backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 5%;
+            height:70px;display:flex;align-items:center;justify-content:space-between}
+        .nav-logo{font-family:'Playfair Display',serif;font-size:1.6rem;font-weight:900;color:var(--green-deep);cursor:pointer}
+        .nav-logo span{color:var(--green-light)}
+        .nav-actions{display:flex;gap:.75rem;align-items:center}
+        .btn{padding:.55rem 1.4rem;border-radius:100px;font-family:'DM Sans',sans-serif;font-size:.88rem;font-weight:600;cursor:pointer;border:none;transition:all .25s}
+        .btn-outline{background:transparent;border:2px solid var(--green-mid);color:var(--green-mid)}
+        .btn-outline:hover{background:var(--green-mid);color:white}
+        .btn-primary{background:var(--green-mid);color:white}
+        .btn-primary:hover{background:var(--green-deep);transform:translateY(-1px)}
+        .btn-danger{background:#e53e3e;color:white}
+        .btn-danger:hover{background:#c53030}
+        .nav-user{display:none;align-items:center;gap:.5rem;font-size:.88rem;font-weight:600;
+            color:var(--green-deep);background:var(--green-pale);padding:.4rem 1rem;border-radius:100px}
+        .badge{padding:.25rem .7rem;border-radius:100px;font-size:.75rem;font-weight:700;text-transform:uppercase}
+        .badge-green{background:#d4edda;color:#155724}
+        .badge-blue{background:#d1ecf1;color:#0c5460}
+        /* AUTH PAGE */
+        .auth-page{min-height:100vh;display:flex;padding-top:70px}
+        .auth-left{flex:1;background:linear-gradient(135deg,var(--green-deep),var(--green-mid));
+            display:flex;flex-direction:column;justify-content:center;align-items:center;
+            padding:3rem;color:white;text-align:center}
+        .auth-left-icon{font-size:5rem;margin-bottom:1.5rem}
+        .auth-left h2{font-family:'Playfair Display',serif;font-size:2.2rem;font-weight:900;margin-bottom:1rem}
+        .auth-left p{color:rgba(255,255,255,.75);line-height:1.7;max-width:320px}
+        .auth-features{margin-top:2rem;text-align:left}
+        .auth-feature{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem;font-size:.9rem;color:rgba(255,255,255,.85)}
+        .auth-right{flex:1;display:flex;align-items:center;justify-content:center;padding:3rem}
+        .auth-box{width:100%;max-width:420px}
+        .auth-tabs{display:flex;background:var(--green-pale);border-radius:100px;padding:4px;margin-bottom:2rem}
+        .auth-tab{flex:1;padding:.6rem;border:none;background:transparent;border-radius:100px;
+            font-family:'DM Sans',sans-serif;font-size:.9rem;font-weight:500;cursor:pointer;transition:all .25s;color:var(--text-mid)}
+        .auth-tab.active{background:white;color:var(--green-deep);font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+        .auth-form h2{font-family:'Playfair Display',serif;font-size:1.8rem;font-weight:700;color:var(--green-deep);margin-bottom:.5rem}
+        .auth-form p{color:var(--text-light);margin-bottom:2rem;font-size:.9rem}
+        .form-group{margin-bottom:1.2rem}
+        .form-group label{display:block;font-size:.85rem;font-weight:600;color:var(--text-mid);margin-bottom:.4rem}
+        .form-group input,.form-group select{width:100%;padding:.75rem 1rem;border:1.5px solid var(--border);
+            border-radius:12px;font-family:'DM Sans',sans-serif;font-size:.9rem;color:var(--text-dark);
+            background:white;outline:none;transition:border .2s}
+        .form-group input:focus,.form-group select:focus{border-color:var(--green-mid);box-shadow:0 0 0 3px rgba(45,122,79,.1)}
+        .form-submit{width:100%;padding:.85rem;background:var(--green-mid);color:white;border:none;
+            border-radius:12px;font-family:'DM Sans',sans-serif;font-size:1rem;font-weight:600;
+            cursor:pointer;transition:all .25s;margin-top:.5rem}
+        .form-submit:hover{background:var(--green-deep);transform:translateY(-1px)}
+        .form-submit:disabled{background:#aaa;cursor:not-allowed;transform:none}
+        .login-success{background:var(--green-pale);border:1px solid var(--border);border-radius:10px;
+            padding:1rem;margin-top:1rem;display:none}
+        .login-success p{font-size:.85rem;color:var(--green-deep);font-weight:500}
+        /* TOAST */
+        .toast{position:fixed;bottom:2rem;right:2rem;background:var(--green-deep);color:white;
+            padding:.9rem 1.5rem;border-radius:12px;font-size:.9rem;font-weight:500;
+            box-shadow:var(--shadow-lg);z-index:9999;transform:translateY(100px);opacity:0;
+            transition:all .3s;pointer-events:none;display:flex;align-items:center;gap:.5rem}
+        .toast.show{transform:translateY(0);opacity:1}
+        .toast.error{background:#e53e3e}
+        .spinner{display:inline-block;width:20px;height:20px;border:3px solid rgba(255,255,255,.3);
+            border-top-color:white;border-radius:50%;animation:spin .8s linear infinite}
+        @keyframes spin{to{transform:rotate(360deg)}}
+        @media(max-width:768px){.auth-left{display:none}}
+    </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+    <div class="nav-logo">Fresh<span>Mart</span></div>
+    <div class="nav-actions">
+        <div class="nav-user" id="navUser"></div>
+        <button class="btn btn-outline" id="loginBtn">Login</button>
+        <button class="btn btn-primary" id="signupBtn">Sign Up</button>
+        <button class="btn btn-outline" id="logoutBtn" onclick="logout()" style="display:none">Logout</button>
+    </div>
+</nav>
+
+<!-- ══ AUTH PAGE (Login + Register) ══ -->
+<div class="auth-page">
+    <div class="auth-left">
+        <div class="auth-left-icon">🥬</div>
+        <h2>Welcome to FreshMart</h2>
+        <p>Join thousands of customers who get their groceries delivered fresh every day.</p>
+        <div class="auth-features">
+            <div class="auth-feature"><span>✅</span><span>Free delivery on first order</span></div>
+            <div class="auth-feature"><span>✅</span><span>100% fresh guarantee</span></div>
+            <div class="auth-feature"><span>✅</span><span>Delivered in under 2 hours</span></div>
+            <div class="auth-feature"><span>✅</span><span>Easy returns & refunds</span></div>
+        </div>
+    </div>
+    <div class="auth-right">
+        <div class="auth-box">
+            <div class="auth-tabs">
+                <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">Login</button>
+                <button class="auth-tab" id="tab-register" onclick="switchTab('register')">Register</button>
+            </div>
+
+            <!-- LOGIN FORM -->
+            <div id="loginForm" class="auth-form">
+                <h2>Welcome back 👋</h2>
+                <p>Sign in to your FreshMart account</p>
+                <div class="form-group">
+                    <label>Login Role</label>
+                    <div style="display:flex;gap:1.5rem;margin-top:.5rem">
+                        <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer">
+                            <input type="radio" name="loginRole" value="CUSTOMER" checked onchange="onLoginRoleChange()"> Customer
+                        </label>
+                        <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer">
+                            <input type="radio" name="loginRole" value="ADMIN" onchange="onLoginRoleChange()"> Admin
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label id="loginIdLabel">Email Address</label>
+                    <input type="text" id="loginEmail" placeholder="you@example.com">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="loginPassword" placeholder="••••••••">
+                </div>
+                <button class="form-submit" id="loginSubmit" onclick="doLogin()">Sign In →</button>
+                <div class="login-success" id="loginSuccess">
+                    <p id="loginSuccessMsg"></p>
+                </div>
+            </div>
+
+            <!-- REGISTER FORM -->
+            <div id="registerForm" class="auth-form" style="display:none">
+                <h2>Create account 🌿</h2>
+                <p>Join FreshMart and start shopping fresh</p>
+                <div class="form-group">
+                    <label>Full Name</label>
+                    <input type="text" id="regName" placeholder="John Doe">
+                </div>
+                <div class="form-group">
+                    <label>Email Address</label>
+                    <input type="email" id="regEmail" placeholder="you@example.com">
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <input type="password" id="regPassword" placeholder="Min. 8 characters">
+                </div>
+                <div class="form-group">
+                    <label>Role</label>
+                    <select id="regRole" onchange="onRegisterRoleChange()">
+                        <option value="CUSTOMER">Customer</option>
+                        <option value="ADMIN">Admin</option>
+                    </select>
+                </div>
+                <div id="adminSignupFields" style="display:none;border-top:1.5px solid var(--border);padding-top:1rem;margin-top:1rem">
+                    <div class="form-group">
+                        <label>Staff ID Number</label>
+                        <input type="text" id="regStaffId" placeholder="e.g. STAFF001">
+                    </div>
+                    <div class="form-group">
+                        <label>Master Admin Code</label>
+                        <input type="password" id="regAdminCode" placeholder="Enter registration secret">
+                    </div>
+                </div>
+                <button class="form-submit" id="regSubmit" onclick="doRegister()">Create Account →</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><span id="toastMsg"></span></div>
+
+<script>
+    // ── CONFIG ──
+    const API = 'http://localhost:8080';
+    let jwtToken = localStorage.getItem('token') || null;
+    let currentUser = null;
+
+    // ── API HELPER ──
+    async function api(path, method = 'GET', body = null, auth = false) {
+        const headers = { 'Content-Type': 'application/json' };
+        if (auth && jwtToken) headers['Authorization'] = `Bearer ${jwtToken}`;
+        const opts = { method, headers };
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(API + path, opts);
+        let data = {};
+        const ct = res.headers.get('content-type');
+        if (ct && ct.includes('application/json')) data = await res.json();
+        else { const t = await res.text(); data = { message: t || `HTTP ${res.status}` }; }
+        return { ok: res.ok, status: res.status, data };
+    }
+
+    // ── TAB SWITCH ──
+    function switchTab(tab) {
+        document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+        document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+        document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+        document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+    }
+
+    // ── LOGIN ROLE CHANGE ──
+    function onLoginRoleChange() {
+        const role = document.querySelector('input[name="loginRole"]:checked').value;
+        const label = document.getElementById('loginIdLabel');
+        const input = document.getElementById('loginEmail');
+        if (role === 'ADMIN') {
+            label.textContent = 'Staff ID';
+            input.placeholder = 'e.g. STAFF001';
+            document.getElementById('loginPassword').value = '';
+        } else {
+            label.textContent = 'Email Address';
+            input.placeholder = 'you@example.com';
+            document.getElementById('loginPassword').value = '';
+        }
+    }
+
+    // ── REGISTER ROLE CHANGE ──
+    function onRegisterRoleChange() {
+        const role = document.getElementById('regRole').value;
+        document.getElementById('adminSignupFields').style.display = role === 'ADMIN' ? 'block' : 'none';
+    }
+
+    // ── LOGIN ──
+    async function doLogin() {
+        const role = document.querySelector('input[name="loginRole"]:checked').value;
+        const identity = document.getElementById('loginEmail').value.trim();
+        const password = document.getElementById('loginPassword').value;
+        if (!identity || !password) { showToast('Please fill in all fields', true); return; }
+
+        const btn = document.getElementById('loginSubmit');
+        btn.innerHTML = '<span class="spinner"></span> Signing in...'; btn.disabled = true;
+        try {
+            const body = { role, password };
+            if (role === 'ADMIN') body.staffId = identity;
+            else body.email = identity;
+
+            const r = await api('/api/auth/login', 'POST', body);
+            if (r.ok) {
+                jwtToken = r.data.token;
+                localStorage.setItem('token', jwtToken);
+                currentUser = { id: r.data.id, email: r.data.email, role: r.data.role };
+                localStorage.setItem('user', JSON.stringify(currentUser));
+                updateNavAuth();
+                document.getElementById('loginSuccess').style.display = 'block';
+                document.getElementById('loginSuccessMsg').innerHTML =
+                    `✅ Welcome back <strong>${r.data.email}</strong>! Role: ${r.data.role}`;
+                showToast('✅ Login successful!');
+            } else {
+                showToast('❌ ' + (r.data.message || 'Invalid credentials'), true);
+            }
+        } catch (e) {
+            showToast('⚠️ Cannot connect to server', true);
+        }
+        btn.innerHTML = 'Sign In →'; btn.disabled = false;
+    }
+
+    // ── REGISTER ──
+    async function doRegister() {
+        const name = document.getElementById('regName').value.trim();
+        const email = document.getElementById('regEmail').value.trim();
+        const password = document.getElementById('regPassword').value;
+        const role = document.getElementById('regRole').value;
+        if (!name || !email || !password) { showToast('Please fill in all fields', true); return; }
+
+        const body = { name, email, password, role };
+        if (role === 'ADMIN') {
+            body.staffId = document.getElementById('regStaffId').value.trim();
+            body.adminCode = document.getElementById('regAdminCode').value.trim();
+            if (!body.staffId || !body.adminCode) { showToast('Staff ID and Admin Code are required', true); return; }
+        }
+
+        const btn = document.getElementById('regSubmit');
+        btn.innerHTML = '<span class="spinner"></span> Creating...'; btn.disabled = true;
+        try {
+            const r = await api('/api/users/register', 'POST', body);
+            if (r.ok) {
+                showToast('✅ Account created! Please login.');
+                switchTab('login');
+                document.getElementById('loginEmail').value = email;
+            } else {
+                showToast('❌ ' + (r.data.message || 'Registration failed'), true);
+            }
+        } catch (e) {
+            showToast('⚠️ Cannot connect to server', true);
+        }
+        btn.innerHTML = 'Create Account →'; btn.disabled = false;
+    }
+
+    // ── LOGOUT ──
+    function logout() {
+        jwtToken = null; currentUser = null;
+        localStorage.removeItem('token'); localStorage.removeItem('user');
+        updateNavAuth();
+        showToast('Logged out successfully');
+    }
+
+    // ── NAV AUTH STATE ──
+    function updateNavAuth() {
+        const user = currentUser || JSON.parse(localStorage.getItem('user') || 'null');
+        const navUser = document.getElementById('navUser');
+        const loginBtn = document.getElementById('loginBtn');
+        const signupBtn = document.getElementById('signupBtn');
+        const logoutBtn = document.getElementById('logoutBtn');
+        if (user && jwtToken) {
+            navUser.style.display = 'flex';
+            navUser.innerHTML = `👤 ${user.email.split('@')[0]} <span class="badge ${user.role === 'ADMIN' ? 'badge-blue' : 'badge-green'}" style="font-size:.65rem">${user.role}</span>`;
+            loginBtn.style.display = 'none'; signupBtn.style.display = 'none'; logoutBtn.style.display = 'block';
+        } else {
+            navUser.style.display = 'none';
+            loginBtn.style.display = 'block'; signupBtn.style.display = 'block'; logoutBtn.style.display = 'none';
+        }
+    }
+
+    // ── DELETE USER (Admin uses this) ──
+    async function deleteUser(id) {
+        if (!confirm('Delete this user?')) return;
+        try {
+            const r = await api(`/api/users/${id}`, 'DELETE', null, true);
+            if (r.ok || r.status === 200) showToast('🗑️ User deleted');
+            else showToast('❌ Could not delete', true);
+        } catch (e) { showToast('⚠️ Server error', true); }
+    }
+
+    // ── TOAST ──
+    function showToast(msg, isError = false) {
+        const t = document.getElementById('toast');
+        document.getElementById('toastMsg').textContent = msg;
+        t.className = 'toast' + (isError ? ' error' : '');
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    // ── INIT ──
+    (function init() {
+        const saved = localStorage.getItem('user');
+        if (saved && jwtToken) { currentUser = JSON.parse(saved); updateNavAuth(); }
+    })();
+</script>
+</body>
+</html>
